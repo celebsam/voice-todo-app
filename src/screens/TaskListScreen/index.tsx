@@ -1,25 +1,25 @@
-import React, { useEffect, useMemo, useCallback } from 'react';
-import {
-  View,
-  FlatList,
-  Text,
-  TouchableOpacity,
-  StatusBar,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Plus, Calendar, Clock, ListFilter, ArrowUpDown } from 'lucide-react-native';
+import { Calendar, Clock, Plus } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo } from 'react';
+import {
+    FlatList,
+    StatusBar,
+    Text,
+    TouchableOpacity,
+    View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import tw from 'twrnc';
 
-import { useTaskStore, selectFilteredTasks, TaskFilter, TaskSortBy } from '../../store/taskStore';
-import { useThemeStore } from '../../store/themeStore';
-import { RootStackParamList } from '../../types';
+import { EmptyState } from '../../components/EmptyState';
+import { FAB } from '../../components/FAB';
 import { Header } from '../../components/Header';
 import { SearchBar } from '../../components/SearchBar';
-import { EmptyState } from '../../components/EmptyState';
 import { TaskCard } from '../../components/TaskCard';
-import { FAB } from '../../components/FAB';
+import { selectFilteredTasks, TaskFilter, useTaskStore } from '../../store/taskStore';
+import { useThemeStore } from '../../store/themeStore';
+import { RootStackParamList } from '../../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'TaskList'>;
 
@@ -50,8 +50,13 @@ export const TaskListScreen = () => {
     loadTasks();
   }, []);
 
-  // Filter and search tasks
-  const filteredTasks = useTaskStore(selectFilteredTasks);
+  // Filter and search tasks — computed locally to avoid Zustand re-render loop.
+  // useTaskStore(selectFilteredTasks) returns a new array reference every render,
+  // which breaks Zustand's referential equality check and causes infinite re-renders.
+  const filteredTasks = useMemo(
+    () => selectFilteredTasks({ tasks, searchQuery, filter, sortBy } as any),
+    [tasks, searchQuery, filter, sortBy]
+  );
 
   // Active tasks count
   const activeTasksCount = useMemo(() => {

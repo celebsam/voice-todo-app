@@ -72,39 +72,39 @@ A **polished, production-ready** React Native to-do list application built with 
 ## 📁 Folder Structure
 
 ```
-src/
-├── app/                          # Expo Router entry points
-│   ├── _layout.tsx               # Root layout — loads theme, splash screen
-│   └── index.tsx                 # Mounts React Navigation container
-├── components/                   # Reusable UI components
-│   ├── Button/index.tsx          # Configurable button (primary/secondary/danger)
-│   ├── EmptyState/index.tsx      # Illustrated empty list states
-│   ├── FAB/index.tsx             # Voice input floating action button
-│   ├── Header/index.tsx          # Screen header with theme toggle
-│   ├── SearchBar/index.tsx       # Live search input
-│   ├── TaskCard/index.tsx        # Task item with animations
-│   └── ThemeToggle/index.tsx     # Sun/Moon theme switcher
-├── navigation/index.tsx          # React Navigation stack config
-├── screens/
-│   ├── AddTaskScreen/index.tsx   # Task creation form
-│   └── TaskListScreen/index.tsx  # Main task list view
-├── services/
-│   ├── speech/speechService.ts   # Audio recording + Whisper API
-│   └── storage/storageService.ts # AsyncStorage abstraction
-├── store/
-│   ├── taskStore.ts              # Zustand task state + actions
-│   └── themeStore.ts             # Zustand theme state + actions
-├── tests/
-│   ├── setup.ts                  # Jest mock configuration
-│   ├── taskStore.test.ts         # Task store unit tests
-│   ├── themeStore.test.ts        # Theme store unit tests
-│   ├── TaskCard.test.tsx         # TaskCard component tests
-│   ├── AddTaskScreen.test.tsx    # Form validation tests
-│   └── Search.test.ts            # Search/filter/sort tests
-├── types/index.ts                # TypeScript interfaces
-└── utils/
-    ├── dateFormatter.ts          # Due date formatting + overdue detection
-    └── taskParser.ts             # Speech-to-task NLP splitting
+├── App.tsx                       # Root entry point — loads theme, boots React Navigation
+├── src/
+│   ├── components/               # Reusable UI components
+│   │   ├── Button/index.tsx      # Configurable button (primary/secondary/danger)
+│   │   ├── EmptyState/index.tsx  # Illustrated empty state for no tasks/no results
+│   │   ├── FAB/index.tsx         # Voice input floating action button
+│   │   ├── Header/index.tsx      # Screen header with theme toggle
+│   │   ├── SearchBar/index.tsx   # Live search input
+│   │   ├── TaskCard/index.tsx    # Task item with animations
+│   │   └── ThemeToggle/index.tsx # Sun/Moon theme switcher
+│   ├── hooks/
+│   │   └── useDebounce.ts        # Custom debounce hook for search queries
+│   ├── navigation/index.tsx      # React Navigation stack config
+│   ├── screens/
+│   │   ├── AddTaskScreen/index.tsx   # Task creation form
+│   │   └── TaskListScreen/index.tsx  # Main task list view
+│   ├── services/
+│   │   ├── speech/speechService.ts   # Audio recording + Whisper API
+│   │   └── storage/storageService.ts # AsyncStorage abstraction
+│   ├── store/
+│   │   ├── taskStore.ts          # Zustand task state + actions
+│   │   └── themeStore.ts         # Zustand theme state + actions
+│   ├── tests/
+│   │   ├── setup.ts              # Jest mock configuration
+│   │   ├── taskStore.test.ts     # Task store unit tests
+│   │   ├── themeStore.test.ts    # Theme store unit tests
+│   │   ├── TaskCard.test.tsx     # TaskCard component tests
+│   │   ├── AddTaskScreen.test.tsx    # Form validation tests
+│   │   └── Search.test.ts        # Search/filter/sort tests
+│   ├── types/index.ts            # TypeScript interfaces
+│   └── utils/
+│       ├── dateFormatter.ts      # Due date formatting + overdue detection
+│       └── taskParser.ts         # Speech-to-task NLP splitting
 ```
 
 ---
@@ -194,7 +194,7 @@ Platform Layer (AsyncStorage / expo-av / OpenAI API)
 
 Zustand was chosen over Redux or Context API because:
 - **Zero boilerplate** — no action types, reducers, or providers
-- **Direct store access** — `useTaskStore(selector)` with fine-grained re-renders
+- **Direct store access** **useTaskStore(selector)** with fine-grained re-renders
 - **Excellent TypeScript inference** — full type safety without manual typing
 - **Built-in subscriptions** — `selectFilteredTasks` is a pure selector computed on read
 
@@ -204,7 +204,8 @@ Zustand was chosen over Redux or Context API because:
 
 | Decision | Rationale |
 |---|---|
-| **Expo Router + React Navigation** | Assessment requires React Navigation. We use Expo Router as the shell entry point and mount an independent `NavigationContainer` for full React Navigation control. |
+| **Root App.tsx Entry Point** | Bypasses Expo Router folder scan validations in SDK 57, ensuring custom React Navigation stack containers compile cleanly without conflict. |
+| **web.output = "single"** | Configures static single-page application bundling for web compilation, resolving Expo CLI validation checks that enforce Expo Router when web.output is set to "static". |
 | **Custom calendar modal** | Avoids native date-picker inconsistencies across platforms; provides a consistent, themed experience. |
 | **Voice simulator fallback** | Allows evaluators to test the full speech-to-task flow without configuring an API key. |
 | **Task parser using regex heuristics** | Simple, deterministic, and runs locally with zero latency. Handles "and", "then", "also", "plus", commas, and semicolons. |

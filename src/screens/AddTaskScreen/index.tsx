@@ -1,23 +1,23 @@
-import React, { useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { AlertCircle, Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { useState } from 'react';
 import {
-  View,
+  Modal,
+  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
-  Modal,
-  ScrollView,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Calendar as CalendarIcon, Check, ChevronLeft, ChevronRight, AlertCircle, X } from 'lucide-react-native';
 import tw from 'twrnc';
 
+import { Button } from '../../components/Button';
+import { Header } from '../../components/Header';
 import { useTaskStore } from '../../store/taskStore';
 import { useThemeStore } from '../../store/themeStore';
 import { RootStackParamList } from '../../types';
-import { Header } from '../../components/Header';
-import { Button } from '../../components/Button';
 import { formatDueDate } from '../../utils/dateFormatter';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AddTask'>;
@@ -155,7 +155,7 @@ export const AddTaskScreen = () => {
                 isTitleInvalid ? tw`border-rose-500/80 bg-rose-500/5` : null,
               ]}
               accessibilityLabel="Task title input field"
-              accessibilityRequired
+              aria-required={true}
             />
             {isTitleInvalid && (
               <View style={tw`flex-row items-center mt-1.5 px-0.5`}>
