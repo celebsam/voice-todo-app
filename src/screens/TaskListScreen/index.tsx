@@ -93,11 +93,18 @@ export const TaskListScreen = () => {
     [deleteTask]
   );
 
+  const handleEdit = useCallback(
+    (task: Task) => {
+      navigation.navigate('EditTask', { task });
+    },
+    [navigation]
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: any }) => (
-      <TaskCard task={item} onToggle={handleToggle} onDelete={handleDelete} />
+      <TaskCard task={item} onToggle={handleToggle} onDelete={handleDelete} onEdit={handleEdit} />
     ),
-    [handleToggle, handleDelete]
+    [handleToggle, handleDelete, handleEdit]
   );
 
   // Filter Categories UI

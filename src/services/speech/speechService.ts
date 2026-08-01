@@ -1,15 +1,36 @@
-import { Audio } from 'expo-av';
+// expo-av is loaded lazily to avoid crashing on Expo Go builds that
+// don't include the ExponentAV native module (e.g. Play Store SDK 56 build).
+// The import is deferred until the first recording action is invoked.
 
 const OPENAI_WHISPER_URL = 'https://api.openai.com/v1/audio/transcriptions';
 
+// Lazily-resolved Audio instance
+let _Audio: typeof import('expo-av').Audio | null = null;
+
+async function getAudio(): Promise<typeof import('expo-av').Audio> {
+  if (!_Audio) {
+    try {
+      const av = await import('expo-av');
+      _Audio = av.Audio;
+    } catch (e) {
+      throw new Error(
+        'Audio recording is not available on this device or Expo Go build. ' +
+        'Please use a development build or the latest Expo Go.'
+      );
+    }
+  }
+  return _Audio;
+}
+
 export const speechService = {
-  recordingInstance: null as Audio.Recording | null,
+  recordingInstance: null as any | null,
 
   /**
    * Request microphone recording permission
    */
   async requestPermissions(): Promise<boolean> {
     try {
+      const Audio = await getAudio();
       const { status } = await Audio.requestPermissionsAsync();
       return status === 'granted';
     } catch (error) {
@@ -23,13 +44,13 @@ export const speechService = {
    */
   async startRecording(): Promise<void> {
     try {
-      // Configure audio mode
+      const Audio = await getAudio();
+
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: true,
         playsInSilentModeIOS: true,
       });
 
-      // Prepare and start recording
       const { recording } = await Audio.Recording.createAsync(
         Audio.RecordingOptionsPresets.HIGH_QUALITY
       );
@@ -42,7 +63,7 @@ export const speechService = {
 
   /**
    * Stop recording, extract local URI, and transcribe using Whisper API.
-   * If no API key is set, returns null to signal the UI to use the interactive simulator.
+   * Returns null if no API key is set — signals the UI to use the interactive simulator.
    */
   async stopRecordingAndTranscribe(): Promise<string | null> {
     if (!this.recordingInstance) {
@@ -50,7 +71,6 @@ export const speechService = {
     }
 
     try {
-      // Stop and unload recording
       await this.recordingInstance.stopAndUnloadAsync();
       const uri = this.recordingInstance.getURI();
       this.recordingInstance = null;
@@ -59,29 +79,19 @@ export const speechService = {
         throw new Error('Recording URI is null');
       }
 
-      // Check if OpenAI API Key is present in environment variables
       const apiKey = process.env.EXPO_PUBLIC_OPENAI_API_KEY;
       if (!apiKey) {
-        // Return null to notify UI that we need to fallback to simulated text
         return null;
       }
 
-      // Prepare multipart form data
       const formData = new FormData();
-      
-      // Determine file extension and type from URI
       const filename = uri.split('/').pop() || 'recording.m4a';
       const match = /\.(\w+)$/.exec(filename);
       const type = match ? `audio/${match[1]}` : `audio/m4a`;
 
-      formData.append('file', {
-        uri,
-        name: filename,
-        type,
-      } as any);
+      formData.append('file', { uri, name: filename, type } as any);
       formData.append('model', 'whisper-1');
 
-      // Call OpenAI Whisper API
       const response = await fetch(OPENAI_WHISPER_URL, {
         method: 'POST',
         headers: {
@@ -119,5 +129,5 @@ export const speechService = {
       console.error('Failed to cancel recording:', error);
       this.recordingInstance = null;
     }
-  }
+  },
 };

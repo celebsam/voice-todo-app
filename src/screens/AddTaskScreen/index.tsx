@@ -1,4 +1,4 @@
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AlertCircle, Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { useState } from 'react';
@@ -17,32 +17,41 @@ import { Button } from '../../components/Button';
 import { Header } from '../../components/Header';
 import { useTaskStore } from '../../store/taskStore';
 import { useThemeStore } from '../../store/themeStore';
-import { RootStackParamList } from '../../types';
+import { RootStackParamList, Task } from '../../types';
 import { formatDueDate } from '../../utils/dateFormatter';
 
-type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AddTask'>;
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const AddTaskScreen = () => {
   const navigation = useNavigation<NavigationProp>();
-  const addTask = useTaskStore((state) => state.addTask);
-  const isDark = useThemeStore((state) => state.theme === 'dark');
+  const addTask    = useTaskStore((state) => state.addTask);
+  const updateTask = useTaskStore((state) => state.updateTask);
+  const isDark     = useThemeStore((state) => state.theme === 'dark');
 
-  // Form State
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [dueDate, setDueDate] = useState<string | undefined>(undefined);
+  // useRoute is typed loosely here because this component serves two routes.
+  // We only access params after confirming the route name.
+  const route = useRoute();
+  const editTask: Task | undefined =
+    route.name === 'EditTask'
+      ? (route.params as { task: Task }).task
+      : undefined;
+  const isEditMode = Boolean(editTask);
+
+  // Form State — pre-populate when editing
+  const [title, setTitle]             = useState(editTask?.title ?? '');
+  const [description, setDescription] = useState(editTask?.description ?? '');
+  const [dueDate, setDueDate]         = useState<string | undefined>(editTask?.dueDate);
   const [titleTouched, setTitleTouched] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Calendar Modal State
   const [showCalendar, setShowCalendar] = useState(false);
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(
+    dueDate ? new Date(dueDate) : new Date()
+  );
 
   const isTitleInvalid = titleTouched && !title.trim();
 
-  /**
-   * Submit and validate task
-   */
   const handleSave = async () => {
     setTitleTouched(true);
     if (!title.trim()) {
@@ -50,37 +59,35 @@ export const AddTaskScreen = () => {
       return;
     }
 
-    await addTask(title, description, dueDate);
+    if (isEditMode && editTask) {
+      await updateTask(editTask.id, {
+        title:       title.trim(),
+        description: description.trim() || undefined,
+        dueDate:     dueDate || undefined,
+      });
+    } else {
+      await addTask(title, description, dueDate);
+    }
+
     navigation.goBack();
   };
 
-  // Calendar calculations
+  // Calendar helpers
   const getDaysInMonth = (date: Date) => {
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const firstDay = new Date(year, month, 1).getDay(); // Day of week (0-6)
-    const totalDays = new Date(year, month + 1, 0).getDate(); // Days in month (28-31)
-
-    const days = [];
-    // Pad previous month days
-    for (let i = 0; i < firstDay; i++) {
-      days.push(null);
-    }
-    // Add current month days
-    for (let i = 1; i <= totalDays; i++) {
-      days.push(new Date(year, month, i));
-    }
+    const year     = date.getFullYear();
+    const month    = date.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const total    = new Date(year, month + 1, 0).getDate();
+    const days: (Date | null)[] = [];
+    for (let i = 0; i < firstDay; i++) days.push(null);
+    for (let i = 1; i <= total; i++) days.push(new Date(year, month, i));
     return days;
   };
 
   const handleMonthChange = (direction: 'prev' | 'next') => {
-    const newMonth = new Date(currentMonth);
-    if (direction === 'prev') {
-      newMonth.setMonth(newMonth.getMonth() - 1);
-    } else {
-      newMonth.setMonth(newMonth.getMonth() + 1);
-    }
-    setCurrentMonth(newMonth);
+    const d = new Date(currentMonth);
+    d.setMonth(d.getMonth() + (direction === 'next' ? 1 : -1));
+    setCurrentMonth(d);
   };
 
   const selectDate = (date: Date) => {
@@ -93,13 +100,11 @@ export const AddTaskScreen = () => {
     if (type === 'today') {
       setDueDate(today.toISOString());
     } else if (type === 'tomorrow') {
-      const tomorrow = new Date();
-      tomorrow.setDate(today.getDate() + 1);
-      setDueDate(tomorrow.toISOString());
+      const d = new Date(); d.setDate(today.getDate() + 1);
+      setDueDate(d.toISOString());
     } else if (type === 'nextWeek') {
-      const nextWeek = new Date();
-      nextWeek.setDate(today.getDate() + 7);
-      setDueDate(nextWeek.toISOString());
+      const d = new Date(); d.setDate(today.getDate() + 7);
+      setDueDate(d.toISOString());
     } else {
       setDueDate(undefined);
     }
@@ -110,34 +115,41 @@ export const AddTaskScreen = () => {
   const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
+    'July', 'August', 'September', 'October', 'November', 'December',
   ];
+
+  // Highlight the currently selected date on the calendar
+  const selectedDate = dueDate ? new Date(dueDate) : undefined;
+  const isSelected = (d: Date) =>
+    selectedDate !== undefined &&
+    d.getFullYear() === selectedDate.getFullYear() &&
+    d.getMonth()    === selectedDate.getMonth() &&
+    d.getDate()     === selectedDate.getDate();
+
+  const today = new Date();
+  const isToday = (d: Date) =>
+    d.getFullYear() === today.getFullYear() &&
+    d.getMonth()    === today.getMonth() &&
+    d.getDate()     === today.getDate();
 
   return (
     <SafeAreaView style={[tw`flex-1`, isDark ? tw`bg-zinc-900` : tw`bg-slate-50`]}>
-      {/* Screen Header */}
       <Header
-        title="New Task"
+        title={isEditMode ? 'Edit Task' : 'New Task'}
         showBack
         onBackPress={() => navigation.goBack()}
       />
 
       <ScrollView contentContainerStyle={tw`p-5 pb-10`}>
-        {/* Form Card */}
         <View
           style={[
             tw`p-5 rounded-2xl border shadow-sm mb-6`,
             isDark ? tw`bg-zinc-800 border-zinc-700` : tw`bg-white border-slate-200`,
           ]}
         >
-          {/* Title Field */}
+          {/* Title */}
           <View style={tw`mb-4`}>
-            <Text
-              style={[
-                tw`text-xs font-bold uppercase mb-2 tracking-wide`,
-                isDark ? tw`text-zinc-400` : tw`text-slate-500`,
-              ]}
-            >
+            <Text style={[tw`text-xs font-bold uppercase mb-2 tracking-wide`, isDark ? tw`text-zinc-400` : tw`text-slate-500`]}>
               Task Title *
             </Text>
             <TextInput
@@ -167,14 +179,9 @@ export const AddTaskScreen = () => {
             )}
           </View>
 
-          {/* Description Field */}
+          {/* Description */}
           <View style={tw`mb-5`}>
-            <Text
-              style={[
-                tw`text-xs font-bold uppercase mb-2 tracking-wide`,
-                isDark ? tw`text-zinc-400` : tw`text-slate-500`,
-              ]}
-            >
+            <Text style={[tw`text-xs font-bold uppercase mb-2 tracking-wide`, isDark ? tw`text-zinc-400` : tw`text-slate-500`]}>
               Description (Optional)
             </Text>
             <TextInput
@@ -193,14 +200,9 @@ export const AddTaskScreen = () => {
             />
           </View>
 
-          {/* Due Date Trigger Button */}
+          {/* Due Date */}
           <View style={tw`mb-4`}>
-            <Text
-              style={[
-                tw`text-xs font-bold uppercase mb-2 tracking-wide`,
-                isDark ? tw`text-zinc-400` : tw`text-slate-500`,
-              ]}
-            >
+            <Text style={[tw`text-xs font-bold uppercase mb-2 tracking-wide`, isDark ? tw`text-zinc-400` : tw`text-slate-500`]}>
               Due Date
             </Text>
             <TouchableOpacity
@@ -219,24 +221,23 @@ export const AddTaskScreen = () => {
                     tw`text-sm font-semibold`,
                     dueDate
                       ? isDark ? tw`text-indigo-400` : tw`text-indigo-600`
-                      : isDark ? tw`text-zinc-400` : tw`text-slate-500`,
+                      : isDark ? tw`text-zinc-400`   : tw`text-slate-500`,
                   ]}
                 >
                   {dueDate ? formatDueDate(dueDate) : 'No due date set'}
                 </Text>
               </View>
               <Text style={tw`text-xs text-indigo-500 font-bold`}>
-                {dueDate ? 'Edit' : 'Select'}
+                {dueDate ? 'Change' : 'Select'}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Submit Actions */}
-        <Button title="Save Task" onPress={handleSave} />
+        <Button title={isEditMode ? 'Save Changes' : 'Save Task'} onPress={handleSave} />
       </ScrollView>
 
-      {/* Custom Calendar Dialog Modal */}
+      {/* Calendar Modal */}
       <Modal
         visible={showCalendar}
         transparent
@@ -250,7 +251,7 @@ export const AddTaskScreen = () => {
               isDark ? tw`bg-zinc-800 border-zinc-700` : tw`bg-white border-slate-100`,
             ]}
           >
-            {/* Header controls */}
+            {/* Header */}
             <View style={tw`flex-row justify-between items-center mb-4`}>
               <Text style={[tw`text-base font-bold`, isDark ? tw`text-white` : tw`text-slate-800`]}>
                 Set Due Date
@@ -265,24 +266,17 @@ export const AddTaskScreen = () => {
 
             {/* Quick shortcuts */}
             <View style={tw`flex-row flex-wrap gap-1.5 mb-4`}>
-              <TouchableOpacity
-                onPress={() => setShortcutDate('today')}
-                style={[tw`px-3 py-2 rounded-lg border bg-indigo-50 border-indigo-100 ${isDark ? 'bg-indigo-950/20 border-indigo-900/30' : ''}`]}
-              >
-                <Text style={tw`text-xs font-bold text-indigo-600`}>Today</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setShortcutDate('tomorrow')}
-                style={[tw`px-3 py-2 rounded-lg border bg-indigo-50 border-indigo-100 ${isDark ? 'bg-indigo-950/20 border-indigo-900/30' : ''}`]}
-              >
-                <Text style={tw`text-xs font-bold text-indigo-600`}>Tomorrow</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setShortcutDate('nextWeek')}
-                style={[tw`px-3 py-2 rounded-lg border bg-indigo-50 border-indigo-100 ${isDark ? 'bg-indigo-950/20 border-indigo-900/30' : ''}`]}
-              >
-                <Text style={tw`text-xs font-bold text-indigo-600`}>Next Week</Text>
-              </TouchableOpacity>
+              {(['today', 'tomorrow', 'nextWeek'] as const).map((s) => (
+                <TouchableOpacity
+                  key={s}
+                  onPress={() => setShortcutDate(s)}
+                  style={[tw`px-3 py-2 rounded-lg border bg-indigo-50 border-indigo-100 ${isDark ? 'bg-indigo-950/20 border-indigo-900/30' : ''}`]}
+                >
+                  <Text style={tw`text-xs font-bold text-indigo-600`}>
+                    {s === 'today' ? 'Today' : s === 'tomorrow' ? 'Tomorrow' : 'Next Week'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
               <TouchableOpacity
                 onPress={() => setShortcutDate('none')}
                 style={[tw`px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 ${isDark ? 'bg-zinc-700 border-zinc-600' : ''}`]}
@@ -293,7 +287,7 @@ export const AddTaskScreen = () => {
 
             <View style={tw`border-t border-slate-100 my-2 ${isDark ? 'border-zinc-700' : ''}`} />
 
-            {/* Calendar grid controls */}
+            {/* Month nav */}
             <View style={tw`flex-row justify-between items-center py-2 mb-2`}>
               <TouchableOpacity onPress={() => handleMonthChange('prev')} style={tw`p-1.5`}>
                 <ChevronLeft size={18} color={isDark ? '#FFF' : '#334155'} />
@@ -311,57 +305,39 @@ export const AddTaskScreen = () => {
               {weekDays.map((wd, i) => (
                 <Text
                   key={i}
-                  style={[
-                    tw`w-8 text-center text-xs font-semibold`,
-                    isDark ? tw`text-zinc-500` : tw`text-slate-400`,
-                  ]}
+                  style={[tw`text-center text-xs font-bold w-9`, isDark ? tw`text-zinc-500` : tw`text-slate-400`]}
                 >
                   {wd}
                 </Text>
               ))}
             </View>
 
-            {/* Days grid */}
-            <View style={tw`flex-row flex-wrap justify-start gap-y-1.5`}>
-              {calendarDays.map((day, idx) => {
-                if (day === null) {
-                  return <View key={`empty-${idx}`} style={tw`w-8 h-8`} />;
+            {/* Calendar grid */}
+            <View style={tw`flex-row flex-wrap`}>
+              {calendarDays.map((day, i) => {
+                if (!day) {
+                  return <View key={`empty-${i}`} style={tw`w-9 h-9 m-0.5`} />;
                 }
-
-                const isSelected =
-                  dueDate &&
-                  new Date(dueDate).getDate() === day.getDate() &&
-                  new Date(dueDate).getMonth() === day.getMonth() &&
-                  new Date(dueDate).getFullYear() === day.getFullYear();
-
-                const isToday =
-                  new Date().getDate() === day.getDate() &&
-                  new Date().getMonth() === day.getMonth() &&
-                  new Date().getFullYear() === day.getFullYear();
-
+                const sel = isSelected(day);
+                const tod = isToday(day);
+                const isPast = day < new Date(today.getFullYear(), today.getMonth(), today.getDate());
                 return (
                   <TouchableOpacity
                     key={day.toISOString()}
                     onPress={() => selectDate(day)}
+                    disabled={isPast}
                     style={[
-                      tw`w-8 h-8 rounded-lg justify-center items-center`,
-                      isSelected
-                        ? tw`bg-indigo-600`
-                        : isToday
-                          ? isDark ? tw`bg-zinc-700` : tw`bg-slate-200`
-                          : null,
+                      tw`w-9 h-9 m-0.5 rounded-full items-center justify-center`,
+                      sel ? tw`bg-indigo-600` : tod ? (isDark ? tw`bg-zinc-700` : tw`bg-slate-100`) : null,
+                      isPast ? tw`opacity-30` : null,
                     ]}
+                    accessibilityLabel={`Select ${day.toDateString()}`}
+                    accessibilityRole="button"
                   >
                     <Text
                       style={[
-                        tw`text-xs font-semibold`,
-                        isSelected
-                          ? tw`text-white font-bold`
-                          : isToday
-                            ? isDark ? tw`text-white font-bold` : tw`text-slate-800 font-bold`
-                            : isDark
-                              ? tw`text-zinc-300`
-                              : tw`text-slate-700`,
+                        tw`text-sm font-semibold`,
+                        sel ? tw`text-white` : isDark ? tw`text-white` : tw`text-slate-700`,
                       ]}
                     >
                       {day.getDate()}

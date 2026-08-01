@@ -12,4 +12,5 @@ export type ThemeMode = 'light' | 'dark';
 export type RootStackParamList = {
   TaskList: undefined;
   AddTask: { initialTitle?: string } | undefined;
+  EditTask: { task: Task };
 };

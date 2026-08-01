@@ -1,22 +1,24 @@
+import { Calendar, CheckCircle2, Circle, Pencil, Trash2 } from 'lucide-react-native';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Circle, CheckCircle2, Trash2, Calendar } from 'lucide-react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInLeft, FadeOutRight, Layout } from 'react-native-reanimated';
 import tw from 'twrnc';
-import { Task } from '../../types';
 import { useThemeStore } from '../../store/themeStore';
+import { Task } from '../../types';
 import { formatDueDate, isOverdue } from '../../utils/dateFormatter';
 
 interface TaskCardProps {
   task: Task;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
+  onEdit: (task: Task) => void;
 }
 
 export const TaskCard: React.FC<TaskCardProps> = React.memo(({
   task,
   onToggle,
   onDelete,
+  onEdit,
 }) => {
   const { theme } = useThemeStore();
   const isDark = theme === 'dark';
@@ -99,13 +101,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
             >
               <Calendar
                 size={12}
-                color={
-                  showOverdue
-                    ? '#F43F5E'
-                    : isDark
-                      ? '#A1A1AA'
-                      : '#64748B'
-                }
+                color={showOverdue ? '#F43F5E' : isDark ? '#A1A1AA' : '#64748B'}
                 style={tw`mr-1`}
               />
               <Text
@@ -125,15 +121,25 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
         )}
       </View>
 
-      {/* Delete Action Trigger */}
-      <TouchableOpacity
-        onPress={() => onDelete(id)}
-        style={tw`p-1.5 rounded-full border border-transparent`}
-        accessibilityLabel={`Delete task: ${title}`}
-        accessibilityRole="button"
-      >
-        <Trash2 size={18} color={isDark ? '#F43F5E' : '#E11D48'} />
-      </TouchableOpacity>
+      {/* Action buttons: edit + delete */}
+      <View style={tw`flex-col items-center gap-1.5`}>
+        <TouchableOpacity
+          onPress={() => onEdit(task)}
+          style={tw`p-1.5 rounded-full border border-transparent`}
+          accessibilityLabel={`Edit task: ${title}`}
+          accessibilityRole="button"
+        >
+          <Pencil size={16} color={isDark ? '#818CF8' : '#6366F1'} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => onDelete(id)}
+          style={tw`p-1.5 rounded-full border border-transparent`}
+          accessibilityLabel={`Delete task: ${title}`}
+          accessibilityRole="button"
+        >
+          <Trash2 size={16} color={isDark ? '#F43F5E' : '#E11D48'} />
+        </TouchableOpacity>
+      </View>
     </Animated.View>
   );
 });
